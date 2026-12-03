@@ -267,6 +267,7 @@ void MocInit2WayPartition2(CtrlType *, GraphType *, float *, float *);
 void MocGrowBisection2(CtrlType *, GraphType *, float *, float *);
 void MocGrowBisectionNew2(CtrlType *, GraphType *, float *, float *);
 void MocInit2WayBalance2(CtrlType *, GraphType *, float *, float *);
+int SelectQueueOneWay(int, float *, float *, int, PQueueType [MAXNCON][2]);
 int SelectQueueOneWay2(int, float *, PQueueType [MAXNCON][2], float *);
 
 /* mkmetis.c */
@@ -440,7 +441,7 @@ int *ismalloc(int, int, char *);
 idxtype *idxsmalloc(int, idxtype, char *);
 void *GKmalloc(int, char *);
 #endif
-/*void GKfree(void **,...); */
+void GKfree(void **,...);
 int *iset(int n, int val, int *x);
 idxtype *idxset(int n, idxtype val, idxtype *x);
 float *sset(int n, float val, float *x);
