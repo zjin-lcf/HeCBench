@@ -373,7 +373,7 @@ void FindKeyWithDigest_GPU(
   unsigned int searchDigest2 = searchDigest[2];
   unsigned int searchDigest3 = searchDigest[3];
 
-#pragma acc data copyout(foundIndex[0:1], foundKey[0:8], foundDigest[0:4])
+#pragma acc data copy(foundIndex[0:1], foundKey[0:8], foundDigest[0:4])
   {
     #pragma acc parallel loop vector_length(nthreads) 
     for (int threadid = 0; threadid < nblocks; threadid++) {

@@ -35,7 +35,7 @@ kernel_wrapper(  record *records,
                           keys[0: count], \
                           currKnode[0: count],\
                           offset[0: count])\
-                   copyout(ans[0: count])
+                   copy(ans[0: count])
   {
     long long kernel_start = get_time();
 

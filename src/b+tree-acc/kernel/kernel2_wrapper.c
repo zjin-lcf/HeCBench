@@ -44,7 +44,7 @@ kernel2_wrapper(
                         lastKnode[0: count],\
                         offset_2[0: count])\
                  copy(recstart[0: count])\
-                 copyout(reclength[0: count])
+                 copy(reclength[0: count])
   {
     long long kernel_start = get_time();
 

@@ -1904,12 +1904,13 @@ main( int argc, char** argv )
   rewind (commandFile);
 
   // allocate memory to contain the whole file:
-  commandBuffer = (char*) malloc (sizeof(char)*lSize);
+  commandBuffer = (char*) malloc (sizeof(char)*(lSize+1));
   if (commandBuffer == NULL) {fputs ("Command Buffer memory error",stderr); exit (2);}
 
   // copy the file into the buffer:
   result = fread (commandBuffer,1,lSize,commandFile);
   if (result != lSize) {fputs ("Command file reading error",stderr); exit (3);}
+  commandBuffer[lSize] = '\0';
 
   /* the whole file is now loaded in the memory buffer. */
 
@@ -2112,10 +2113,7 @@ main( int argc, char** argv )
         {
 
           // get # of queries from user
-          int count;
-          sscanf(commandPointer, "%d", &count);
-          while(*commandPointer!=32 && *commandPointer!='\n')
-            commandPointer++;
+          int count = strtol(commandPointer, &commandPointer, 10);
 
           printf("\n ******command: k count=%d \n",count);
           if(count > 65535){
@@ -2236,15 +2234,9 @@ main( int argc, char** argv )
         {
 
           // get # of queries from user
-          int count;
-          sscanf(commandPointer, "%d", &count);
-          while(*commandPointer!=32 && *commandPointer!='\n')
-            commandPointer++;
+          int count = strtol(commandPointer, &commandPointer, 10);
 
-          int rSize;
-          sscanf(commandPointer, "%d", &rSize);
-          while(*commandPointer!=32 && *commandPointer!='\n')
-            commandPointer++;
+          int rSize = strtol(commandPointer, &commandPointer, 10);
 
           printf("\n******command: j count=%d, rSize=%d \n",count, rSize);
 
