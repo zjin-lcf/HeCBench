@@ -75,10 +75,9 @@ int bpnn_train_kernel(BPNN *net, float *eo, float *eh)
   typedef float dfloat;
  
 #pragma acc data copyin(input[0:in+1],				\
-                        hidden_delta[0:hid+1],			\
                         input_prev_weights[0:(in+1)*(hid+1)])	\
   copy(input_weights[0:(in+1)*(hid+1)])				\
-  create(partial_sum[0:num_blocks*WIDTH])
+  create(partial_sum[0:num_blocks*WIDTH], hidden_delta[0:hid+1])
   {
 
 #pragma acc parallel loop gang num_gangs(num_blocks) vector_length(BLOCK_SIZE*BLOCK_SIZE)
@@ -115,11 +114,9 @@ int bpnn_train_kernel(BPNN *net, float *eo, float *eh)
 	  int tx = v % BLOCK_SIZE;
 	  int ty = v / BLOCK_SIZE;
 	 
-	  if (ty % (power_two * 2) == 0) {
-	    int target_ty = ty + power_two;
-	    if (target_ty < HEIGHT) {
-	      weight_matrix[ty * WIDTH + tx] += weight_matrix[target_ty * WIDTH + tx];
-	    }
+	  // same reduction as the CUDA kernel and the reference
+	  if (ty % power_two == 0) {
+	    weight_matrix[ty * WIDTH + tx] += weight_matrix[(ty + power_two / 2) * WIDTH + tx];
 	  }
 	} 
       }
@@ -158,7 +155,7 @@ int bpnn_train_kernel(BPNN *net, float *eo, float *eh)
     bpnn_hidden_error(net->hidden_delta, hid, net->output_delta, out, net->hidden_weights, net->hidden_units, &hid_err);
     bpnn_adjust_weights(net->output_delta, out, net->hidden_units, hid, net->hidden_weights, net->hidden_prev_weights);
    
-#pragma acc update device(input_weights[0:(in+1)*(hid+1)])
+#pragma acc update device(input_weights[0:(in+1)*(hid+1)], hidden_delta[0:hid+1])
    
 #pragma acc parallel loop gang num_gangs(num_blocks) vector_length(BLOCK_SIZE*BLOCK_SIZE)
     for (int by = 0; by < num_blocks; by++) {
@@ -187,6 +184,10 @@ int bpnn_train_kernel(BPNN *net, float *eo, float *eh)
   double offload_end = get_time();
   printf("Device offloading time = %lf(s)\n", offload_end - offload_start);
   
+  // the reference overwrites the partial sums
+  float *partial_sum_d = (float *) malloc(num_blocks * WIDTH * sizeof(float));
+  memcpy(partial_sum_d, partial_sum, num_blocks * WIDTH * sizeof(float));
+
   reference (in, hid, out, net, 
              input_weights_one_dim_r,
              input_weights_prev_one_dim,
@@ -199,6 +200,13 @@ int bpnn_train_kernel(BPNN *net, float *eo, float *eh)
       break;
     }
   }
+  for (unsigned int i = 0; i < num_blocks * WIDTH; i++) {
+    if (!(fabsf(partial_sum_d[i] - partial_sum[i]) < 1e-3f)) {
+      ok = false;
+      break;
+    }
+  }
+  free(partial_sum_d);
   printf("%s\n", ok ? "PASS" : "FAIL");
 
 #ifdef OUTPUT

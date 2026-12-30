@@ -63,7 +63,7 @@ void BlockRangeAtomicOnSharedMem(T* data, int n)
 	  smem_data[threadIdx_x]++;
 	}
 
-	if (blockIdx_x == gridDim_x ) {
+	if (blockIdx_x == gridDim_x - 1) {
 	  data[threadIdx_x] = smem_data[threadIdx_x];
 	}
       }
@@ -98,10 +98,12 @@ unsigned int gridDim_x = n / BLOCK_SIZE;
 #pragma acc atomic update
 	 smem_data[i & 0x1F]++;
        }
+     }
 
-       if (blockIdx_x == (gridDim_x) && threadIdx_x < 32) {
-	 data[threadIdx_x] = smem_data[threadIdx_x];
-       }
+     // after all updates of the shared data
+#pragma acc loop vector
+     for (unsigned int v = 0; v < BLOCK_SIZE; v++) {
+       if (blockIdx_x == gridDim_x - 1 && v < 32) data[v] = smem_data[v];
      }
    }
  }
@@ -134,10 +136,11 @@ void SingleRangeAtomicOnSharedMem(T* data, int offset, int n)
 # pragma acc atomic update
 	  smem_data[offset]++;
 	}
+      }
 
-	if (blockIdx_x == gridDim_x && threadIdx_x == 0) {
-	  data[0] = smem_data[0];
-	}
+      // after all updates of the shared data
+      if (blockIdx_x == gridDim_x - 1) {
+	data[offset] = smem_data[offset];
       }
     }
   }
@@ -227,8 +230,12 @@ void atomicPerf (int n, int t, int repeat)
     printf("Average execution time of BlockRangeAtomicOnSharedMem: %f (us)\n",
             time * 1e-3f / repeat);
 
+    // each thread increments its own element once
+    memcpy(r_data, h_data, data_size);
+    if (repeat > 0)
+      for(int i=0; i<BLOCK_SIZE; i++) r_data[i] = 1;
     #pragma acc update host (data[0:t])
-    fail = memcmp(h_data, data, data_size);
+    fail = memcmp(data, r_data, data_size);
     printf("%s\n", fail ? "FAIL" : "PASS");
 
     memcpy(data, h_data, data_size);
@@ -243,8 +250,12 @@ void atomicPerf (int n, int t, int repeat)
     printf("Average execution time of WarpRangeAtomicOnSharedMem: %f (us)\n",
             time * 1e-3f / repeat);
 
+    // BLOCK_SIZE increments are spread over 32 elements
+    memcpy(r_data, h_data, data_size);
+    if (repeat > 0)
+      for(int i=0; i<32; i++) r_data[i] = BLOCK_SIZE / 32;
     #pragma acc update host (data[0:t])
-    fail = memcmp(h_data, data, data_size);
+    fail = memcmp(data, r_data, data_size);
     printf("%s\n", fail ? "FAIL" : "PASS");
 
     memcpy(data, h_data, data_size);
@@ -259,8 +270,11 @@ void atomicPerf (int n, int t, int repeat)
     printf("Average execution time of SingleRangeAtomicOnSharedMem: %f (us)\n",
             time * 1e-3f / repeat);
 
+    // all threads of a block increment the same element
+    memcpy(r_data, h_data, data_size);
+    for(int i=0; i<repeat && i<BLOCK_SIZE; i++) r_data[i] = BLOCK_SIZE;
     #pragma acc update host (data[0:t])
-    fail = memcmp(h_data, data, data_size);
+    fail = memcmp(data, r_data, data_size);
     printf("%s\n", fail ? "FAIL" : "PASS");
 
   }

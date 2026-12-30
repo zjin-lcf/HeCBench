@@ -103,14 +103,14 @@ void RunBenchmark(OptionParser &op)
       // overlap the computation of one block with the data
       // download for the next block and the results upload for
       // the previous block
-      int crtIdx = 0;
-
       int TH = Timer::Start();
 
       // Number of passes. Use a large number for stress testing.
       // A small value is sufficient for computing sustained performance.
       for (int pass = 0; pass < n_passes; ++pass)
       {
+        int crtIdx = 0;
+
         #pragma acc update device (A0[0:elemsInBlock]) async
         #pragma acc update device (B0[0:elemsInBlock]) async
         
@@ -121,8 +121,8 @@ void RunBenchmark(OptionParser &op)
         if (elemsInBlock < numMaxFloats)
         {
           // start downloading data for next block
-          #pragma acc update device (A1[elemsInBlock:2*elemsInBlock]) async
-          #pragma acc update device (B1[elemsInBlock:2*elemsInBlock]) async
+          #pragma acc update device (A1[elemsInBlock:elemsInBlock]) async
+          #pragma acc update device (B1[elemsInBlock:elemsInBlock]) async
         }
 
         int blockIdx = 1;
@@ -133,11 +133,11 @@ void RunBenchmark(OptionParser &op)
           // Start copying back the answer from the last kernel
           if (currStream)
           {
-            #pragma acc update host(C0[crtIdx:crtIdx+elemsInBlock]) async
+            #pragma acc update host(C0[crtIdx:elemsInBlock]) async
           }
           else
           {
-            #pragma acc update host(C1[crtIdx:crtIdx+elemsInBlock]) async
+            #pragma acc update host(C1[crtIdx:elemsInBlock]) async
           }
 
           crtIdx += elemsInBlock;
@@ -164,13 +164,13 @@ void RunBenchmark(OptionParser &op)
             // Download data for next block
             if (currStream)
             {
-              #pragma acc update device (A0[crtIdx+elemsInBlock:crtIdx+2*elemsInBlock]) async
-              #pragma acc update device (B0[crtIdx+elemsInBlock:crtIdx+2*elemsInBlock]) async
+              #pragma acc update device (A0[crtIdx+elemsInBlock:elemsInBlock]) async
+              #pragma acc update device (B0[crtIdx+elemsInBlock:elemsInBlock]) async
             }
             else
             {
-              #pragma acc update device (A1[crtIdx+elemsInBlock:crtIdx+2*elemsInBlock]) async
-              #pragma acc update device (B1[crtIdx+elemsInBlock:crtIdx+2*elemsInBlock]) async
+              #pragma acc update device (A1[crtIdx+elemsInBlock:elemsInBlock]) async
+              #pragma acc update device (B1[crtIdx+elemsInBlock:elemsInBlock]) async
             }
           }
           blockIdx += 1;

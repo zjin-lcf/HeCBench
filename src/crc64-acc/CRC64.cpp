@@ -1427,7 +1427,9 @@ uint64_t crc64_omp(const void *input, size_t nbytes) {
   copyin(data[0:nbytes], crc64_table[0:4][0:256],		       \
 	 crc64_interleaved_table[0:4][0:256])
     {
-#pragma acc parallel loop num_gangs(nthreads/64) vector_length(64)
+       // One vector lane per gang: nvc++ inlines crc64() and places its arrays
+       // (cs and in) in memory that is shared by all vector lanes of a gang.
+#pragma acc parallel loop gang num_gangs(nthreads) vector_length(1)
        for (int tid = 0; tid < nthreads; tid++) {
           size_t bpt = nbytes/nthreads;
           const unsigned char *start = data + bpt*tid, *end;
